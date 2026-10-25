@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { Compass, Search, Heart, User, Menu, X } from "lucide-react"
+import { Compass, Search, Heart, User, Menu, X, LogOut, LogIn } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "../ui/Button"
 import { cn } from "../../lib/utils"
+import { useAuth } from "../../contexts/AuthContext"
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
+  const { userType, logout } = useAuth()
 
   // Handle scroll effect
   useEffect(() => {
@@ -24,10 +26,15 @@ export default function Navbar() {
     setMobileMenuOpen(false)
   }, [location.pathname])
 
+  if (location.pathname === '/plan' || location.pathname.startsWith('/trip/')) {
+    return null;
+  }
+
   const navLinks = [
     { name: "Explore", path: "/explore" },
     { name: "Places", path: "/places" },
     { name: "My Trips", path: "/trips" },
+    { name: "Tours", path: "/tours" },
   ]
 
   return (
@@ -78,6 +85,15 @@ export default function Navbar() {
             <Link to="/profile" className="text-[var(--color-brand-charcoal)] hover:opacity-70 transition-opacity">
               <User className="w-5 h-5" strokeWidth={1.5} />
             </Link>
+            {userType === 'admin' ? (
+              <button onClick={logout} className="text-[var(--color-brand-charcoal)] hover:text-red-500 transition-colors" title="Logout">
+                <LogOut className="w-5 h-5" strokeWidth={1.5} />
+              </button>
+            ) : (
+              <Link to="/login" className="text-[var(--color-brand-charcoal)] hover:opacity-70 transition-opacity" title="Admin Login">
+                <LogIn className="w-5 h-5" strokeWidth={1.5} />
+              </Link>
+            )}
             <div className="w-px h-5 bg-[var(--color-brand-border)] mx-1"></div>
             <Link to="/plan">
               <button className="px-6 py-2.5 rounded-full bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] text-[11px] font-bold tracking-[0.1em] uppercase hover:bg-[var(--color-brand-charcoal-light)] transition-colors shadow-sm">
@@ -128,6 +144,24 @@ export default function Navbar() {
                 Saved Places
                 <Heart className="w-5 h-5" strokeWidth={1.5} />
               </Link>
+              {userType === 'admin' ? (
+                <button 
+                  onClick={() => { logout(); setMobileMenuOpen(false); }}
+                  className="text-2xl text-left font-serif text-red-500 hover:text-red-700 border-b border-[var(--color-brand-border)] pb-4 flex items-center justify-between"
+                >
+                  Logout Admin
+                  <LogOut className="w-5 h-5" strokeWidth={1.5} />
+                </button>
+              ) : (
+                <Link 
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-2xl text-left font-serif text-[var(--color-brand-charcoal)] hover:text-[var(--color-brand-accent)] border-b border-[var(--color-brand-border)] pb-4 flex items-center justify-between"
+                >
+                  Admin Login
+                  <LogIn className="w-5 h-5" strokeWidth={1.5} />
+                </Link>
+              )}
             </div>
             
             <div className="mt-auto">

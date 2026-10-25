@@ -10,7 +10,7 @@ export default function MobileNav() {
   }
 
   const navItems = [
-    { icon: <Compass className="w-6 h-6" strokeWidth={1.5} />, label: "Explore", path: "/" },
+    { icon: <Compass className="w-6 h-6" strokeWidth={1.5} />, label: "Explore", path: "/explore" },
     { icon: <Search className="w-6 h-6" strokeWidth={1.5} />, label: "Places", path: "/places" },
     { icon: <Map className="w-6 h-6" strokeWidth={1.5} />, label: "Trips", path: "/trips" },
     { icon: <User className="w-6 h-6" strokeWidth={1.5} />, label: "Profile", path: "/profile" },

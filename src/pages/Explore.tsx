@@ -43,7 +43,7 @@ export default function Explore() {
 
             <div className="md:col-span-4 flex flex-col gap-6">
               
-              <div className="flex-1 group cursor-pointer relative overflow-hidden" onClick={() => navigate('/trip/demo')}>
+              <div className="flex-1 group cursor-pointer relative overflow-hidden" onClick={() => navigate('/plan?dest=Munnar,%20Kerala')}>
                 <div className="absolute inset-0 bg-[var(--color-brand-surface)]">
                   <img src="https://images.unsplash.com/photo-1514222718160-c3d32cb07cb0?q=80&w=2940&auto=format&fit=crop" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000 opacity-80 group-hover:opacity-100" alt="Kerala" />
                 </div>
@@ -53,7 +53,7 @@ export default function Explore() {
                 </div>
               </div>
 
-              <div className="flex-1 group cursor-pointer relative overflow-hidden" onClick={() => navigate('/trip/demo')}>
+              <div className="flex-1 group cursor-pointer relative overflow-hidden" onClick={() => navigate('/plan?dest=Jaipur,%20Rajasthan')}>
                 <div className="absolute inset-0 bg-[var(--color-brand-surface)]">
                   <img src="https://images.unsplash.com/photo-1599661046289-e31897846e41?q=80&w=2754&auto=format&fit=crop" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000 opacity-80 group-hover:opacity-100" alt="Rajasthan" />
                 </div>
@@ -79,20 +79,27 @@ export default function Explore() {
               {
                 title: "Mountain Air",
                 desc: "High altitude escapes.",
-                img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=2940&auto=format&fit=crop"
+                img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=2940&auto=format&fit=crop",
+                dest: "Manali, Himachal Pradesh"
               },
               {
                 title: "Coastal Days",
                 desc: "Where the land meets the sea.",
-                img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=2946&auto=format&fit=crop"
+                img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=2946&auto=format&fit=crop",
+                dest: "Goa, India"
               },
               {
                 title: "Hidden Places",
                 desc: "Away from the crowds.",
-                img: "https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?q=80&w=2940&auto=format&fit=crop"
+                img: "https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?q=80&w=2940&auto=format&fit=crop",
+                dest: "Udaipur, Rajasthan"
               }
             ].map((collection) => (
-              <div key={collection.title} className="group cursor-pointer">
+              <div 
+                key={collection.title} 
+                onClick={() => navigate(`/plan?dest=${encodeURIComponent(collection.dest)}`)}
+                className="group cursor-pointer"
+              >
                 <div className="aspect-square overflow-hidden bg-[var(--color-brand-surface)] mb-6 rounded-2xl">
                   <img src={collection.img} alt={collection.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-80 group-hover:opacity-100 grayscale-[30%] group-hover:grayscale-0" />
                 </div>
@@ -111,7 +118,11 @@ export default function Explore() {
           <h2 className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)] mb-8 border-b border-[var(--color-brand-border)] pb-4">Weekend Escapes</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             {['Rishikesh', 'Coorg', 'Ooty', 'Udaipur'].map(place => (
-              <div key={place} className="border border-[var(--color-brand-border)] p-8 rounded-2xl hover:bg-[var(--color-brand-surface)] transition-colors cursor-pointer group">
+              <div 
+                key={place} 
+                onClick={() => navigate(`/plan?dest=${encodeURIComponent(place)}`)}
+                className="border border-[var(--color-brand-border)] p-8 rounded-2xl hover:bg-[var(--color-brand-surface)] transition-colors cursor-pointer group"
+              >
                 <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-lighter)] block mb-12">2-3 Days</span>
                 <h3 className="text-3xl font-serif mb-4">{place}</h3>
                 <div className="w-8 h-[1px] bg-[var(--color-brand-charcoal-light)] group-hover:w-16 transition-all duration-300"></div>

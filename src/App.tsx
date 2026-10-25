@@ -11,8 +11,12 @@ import TripDash from "./pages/TripDash"
 import Places from "./pages/Places"
 import Trips from "./pages/Trips"
 import Profile from "./pages/Profile"
+import Tours from "./pages/Tours"
+import ManageTours from "./pages/ManageTours"
+import Login from "./pages/Login"
 import Footer from "./components/layout/Footer"
 import MobileNav from "./components/layout/MobileNav"
+import { AuthProvider } from "./contexts/AuthContext"
 
 function App() {
   useEffect(() => {
@@ -35,26 +39,31 @@ function App() {
   }, [])
 
   return (
-    <BrowserRouter>
-      <div className="min-h-screen flex flex-col bg-[var(--color-brand-background)] text-[var(--color-brand-charcoal)]">
-        <Navbar />
-        <main className="flex-1 flex flex-col relative">
-          <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/plan" element={<Plan />} />
-            <Route path="/explore" element={<Explore />} />
-            <Route path="/trip/:tripId" element={<TripDash />} />
-            <Route path="/places" element={<Places />} />
-            <Route path="/trips" element={<Trips />} />
-            <Route path="/profile" element={<Profile />} />
-            {/* Fallback route */}
-            <Route path="*" element={<div className="p-24 text-center text-2xl font-serif">404 - Page not found</div>} />
-          </Routes>
-        </main>
-        <MobileNav />
-        <Footer />
-      </div>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <div className="min-h-screen flex flex-col bg-[var(--color-brand-background)] text-[var(--color-brand-charcoal)]">
+          <Navbar />
+          <main className="flex-1 flex flex-col relative">
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/plan" element={<Plan />} />
+              <Route path="/explore" element={<Explore />} />
+              <Route path="/trip/:tripId" element={<TripDash />} />
+              <Route path="/places" element={<Places />} />
+              <Route path="/trips" element={<Trips />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/tours" element={<Tours />} />
+              <Route path="/manage-tours" element={<ManageTours />} />
+              <Route path="/login" element={<Login />} />
+              {/* Fallback route */}
+              <Route path="*" element={<div className="p-24 text-center text-2xl font-serif">404 - Page not found</div>} />
+            </Routes>
+          </main>
+          <MobileNav />
+          <Footer />
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 
