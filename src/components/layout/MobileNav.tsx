@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { Compass, Search, Map, User } from "lucide-react"
+import { Compass, Search, Map, User, Sparkles } from "lucide-react"
 
 export default function MobileNav() {
   const location = useLocation()
@@ -10,14 +10,15 @@ export default function MobileNav() {
   }
 
   const navItems = [
-    { icon: <Compass className="w-6 h-6" strokeWidth={1.5} />, label: "Explore", path: "/explore" },
-    { icon: <Search className="w-6 h-6" strokeWidth={1.5} />, label: "Places", path: "/places" },
-    { icon: <Map className="w-6 h-6" strokeWidth={1.5} />, label: "Trips", path: "/trips" },
-    { icon: <User className="w-6 h-6" strokeWidth={1.5} />, label: "Profile", path: "/profile" },
+    { icon: <Compass className="w-5 h-5" strokeWidth={1.5} />, label: "Explore", path: "/explore" },
+    { icon: <Search className="w-5 h-5" strokeWidth={1.5} />, label: "Places", path: "/places" },
+    { icon: <Sparkles className="w-5 h-5" strokeWidth={1.5} />, label: "Concierge", path: "/concierge" },
+    { icon: <Map className="w-5 h-5" strokeWidth={1.5} />, label: "Trips", path: "/trips" },
+    { icon: <User className="w-5 h-5" strokeWidth={1.5} />, label: "Profile", path: "/profile" },
   ]
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-[var(--color-brand-border)] z-50 px-6 py-3 pb-safe shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--color-brand-background)]/95 backdrop-blur-lg border-t border-[var(--color-brand-border)] z-50 px-4 py-3 pb-safe shadow-[0_-5px_20px_rgba(0,0,0,0.4)]">
       <div className="flex justify-between items-center">
         {navItems.map((item) => {
           const isActive = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path))

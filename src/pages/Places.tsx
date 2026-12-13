@@ -1,5 +1,5 @@
-import { useState, Component, type ReactNode } from "react"
-import { useNavigate } from "react-router-dom"
+import { useState, useEffect, Component, type ReactNode } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { 
   Search, 
   MapPin, 
@@ -17,12 +17,16 @@ import {
   Navigation,
   Sparkles,
   Share2,
-  Check
+  Check,
+  Loader2,
+  RefreshCw,
+  Globe
 } from "lucide-react"
 import { useGoogleMaps } from '../services/maps'
 import { GoogleMap, Marker } from '@react-google-maps/api'
 import { darkCinematicMapStyle } from '../services/maps/styles'
 import { useWeather } from '../services/weather'
+import { discoverDestinationKnowledge } from '../services/rag/liveDiscovery'
 
 // Safe Error Boundary to prevent any Google Maps script exception from breaking the view
 class MapErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { hasError: boolean }> {
@@ -45,7 +49,7 @@ class MapErrorBoundary extends Component<{ fallback: ReactNode; children: ReactN
 }
 
 export interface PlaceItem {
-  id: number;
+  id: string | number;
   name: string;
   category: 'STAYS' | 'EAT' | 'EXPERIENCES';
   location: string;
@@ -58,6 +62,8 @@ export interface PlaceItem {
   description: string;
   highlight: string;
   image: string;
+  isLive?: boolean;
+  sourceLabel?: string;
 }
 
 const PLACES_DATA: PlaceItem[] = [
@@ -185,18 +191,32 @@ const PLACES_DATA: PlaceItem[] = [
 
 export default function Places() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [activeCity, setActiveCity] = useState('ALL');
+  const [savedOnly, setSavedOnly] = useState(() => searchParams.get('saved') === '1');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPlaceId, setSelectedPlaceId] = useState<number>(1);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | number>(1);
   const [rightPaneView, setRightPaneView] = useState<'preview' | 'map' | 'radar'>('preview');
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [livePlaces, setLivePlaces] = useState<PlaceItem[]>([]);
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoveredCities, setDiscoveredCities] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSavedOnly(searchParams.get('saved') === '1');
+    const placeParam = searchParams.get('place');
+    if (placeParam) {
+      const numId = Number(placeParam);
+      setSelectedPlaceId(!Number.isNaN(numId) ? numId : placeParam);
+    }
+  }, [searchParams]);
 
   const { isLoaded: isMapLoaded, loadError } = useGoogleMaps();
 
   // Saved places persistence
-  const [savedPlaces, setSavedPlaces] = useState<number[]>(() => {
+  const [savedPlaces, setSavedPlaces] = useState<(string | number)[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('exploreease_saved_places') || '[1, 3]');
     } catch {
@@ -204,7 +224,7 @@ export default function Places() {
     }
   });
 
-  const toggleSavePlace = (placeId: number) => {
+  const toggleSavePlace = (placeId: string | number) => {
     setSavedPlaces(prev => {
       const updated = prev.includes(placeId) ? prev.filter(id => id !== placeId) : [...prev, placeId];
       localStorage.setItem('exploreease_saved_places', JSON.stringify(updated));
@@ -212,23 +232,91 @@ export default function Places() {
     });
   };
 
-  const categories = ['ALL', 'STAYS', 'EAT', 'EXPERIENCES'];
-  const cities = ['ALL', 'Manali', 'Goa', 'Jaipur', 'Kerala', 'Ladakh'];
+  const allPlaces: PlaceItem[] = (() => {
+    const merged = [...livePlaces, ...PLACES_DATA];
+    const seen = new Set<string>();
+    return merged.filter((p) => {
+      const k = p.name.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  })();
 
-  const filteredPlaces = PLACES_DATA.filter(place => {
+  const handleDiscoverCity = async (cityName: string, forceRefresh = false) => {
+    const target = cityName.trim();
+    if (!target || target === 'ALL' || isDiscovering) return;
+    setIsDiscovering(true);
+    try {
+      const bundle = await discoverDestinationKnowledge(target, forceRefresh);
+      if (bundle.places.length > 0) {
+        setLivePlaces((prev) => {
+          const combined = [...bundle.places, ...prev];
+          const seen = new Set<string>();
+          return combined.filter((item) => {
+            const key = `${item.city.toLowerCase()}::${item.name.toLowerCase()}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        });
+        setDiscoveredCities((prev) =>
+          prev.includes(bundle.city) ? prev : [...prev, bundle.city]
+        );
+        setSelectedPlaceId(bundle.places[0].id);
+      }
+    } finally {
+      setIsDiscovering(false);
+    }
+  };
+
+  const handleSelectCity = (city: string) => {
+    setActiveCity(city);
+    if (city !== 'ALL') {
+      const countForCity = allPlaces.filter((p) => p.city.toLowerCase() === city.toLowerCase()).length;
+      if (countForCity < 3) {
+        handleDiscoverCity(city);
+      }
+    }
+  };
+
+  const categories = ['ALL', 'STAYS', 'EAT', 'EXPERIENCES'];
+  const cities = Array.from(
+    new Set([
+      'ALL',
+      'Manali',
+      'Goa',
+      'Jaipur',
+      'Kerala',
+      'Ladakh',
+      'Udaipur',
+      'Rishikesh',
+      'Coorg',
+      'Shimla',
+      'Varanasi',
+      'Hampi',
+      ...discoveredCities,
+    ])
+  );
+
+  const filteredPlaces = allPlaces.filter(place => {
     const matchesCategory = activeCategory === 'ALL' || place.category === activeCategory;
-    const matchesCity = activeCity === 'ALL' || place.city.toLowerCase() === activeCity.toLowerCase();
+    const matchesCity =
+      activeCity === 'ALL' ||
+      place.city.toLowerCase().includes(activeCity.toLowerCase()) ||
+      place.location.toLowerCase().includes(activeCity.toLowerCase());
+    const matchesSaved = !savedOnly || savedPlaces.includes(place.id);
     const query = searchQuery.trim().toLowerCase();
     const matchesSearch = !query || 
       place.name.toLowerCase().includes(query) || 
       place.location.toLowerCase().includes(query) ||
       place.description.toLowerCase().includes(query) ||
       place.city.toLowerCase().includes(query);
-    return matchesCategory && matchesCity && matchesSearch;
+    return matchesCategory && matchesCity && matchesSaved && matchesSearch;
   });
 
   // Selected place object
-  const activePlace = filteredPlaces.find(p => p.id === selectedPlaceId) || filteredPlaces[0] || PLACES_DATA[0];
+  const activePlace = filteredPlaces.find(p => p.id === selectedPlaceId) || filteredPlaces[0] || allPlaces[0];
   const isSaved = savedPlaces.includes(activePlace.id);
 
   // Live weather for the active place
@@ -301,25 +389,53 @@ export default function Places() {
             {/* Controls Bar */}
             <div className="flex flex-col gap-4 mb-8 bg-[var(--color-brand-surface)]/60 p-4 md:p-5 rounded-2xl border border-[var(--color-brand-border)]">
               
-              {/* Search Bar */}
-              <div className="relative w-full">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-brand-charcoal-light)] w-4 h-4" />
-                <input 
-                  type="text" 
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by name, city, tag, or experience..." 
-                  className="w-full bg-[var(--color-brand-background)] border border-[var(--color-brand-border)] rounded-full text-[var(--color-brand-charcoal)] py-3 pl-11 pr-5 focus:outline-none focus:border-[var(--color-brand-charcoal)] transition-colors placeholder:text-[var(--color-brand-charcoal-light)] text-xs font-medium"
-                />
-                {searchQuery && (
-                  <button 
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[var(--color-brand-charcoal-light)] hover:text-black"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
+              {/* Search Bar + Live Global Discovery */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (searchQuery.trim()) {
+                    setActiveCity('ALL');
+                    handleDiscoverCity(searchQuery.trim(), true);
+                  }
+                }}
+                className="flex flex-col sm:flex-row gap-2 w-full"
+              >
+                <div className="relative flex-1">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-brand-charcoal-light)] w-4 h-4" />
+                  <input 
+                    type="text" 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search or enter ANY city (e.g. Shimla, Udaipur, Tokyo, Paris)..." 
+                    className="w-full bg-[var(--color-brand-background)] border border-[var(--color-brand-border)] rounded-full text-[var(--color-brand-charcoal)] py-3 pl-11 pr-14 focus:outline-none focus:border-[var(--color-brand-accent)] transition-colors placeholder:text-[var(--color-brand-charcoal-light)] text-xs font-medium"
+                  />
+                  {searchQuery && (
+                    <button 
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[var(--color-brand-charcoal-light)] hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={isDiscovering || (!searchQuery.trim() && activeCity === 'ALL')}
+                  onClick={() => {
+                    if (!searchQuery.trim() && activeCity !== 'ALL') {
+                      handleDiscoverCity(activeCity, true);
+                    }
+                  }}
+                  className="px-5 py-3 rounded-full bg-[var(--color-brand-accent)] text-white text-[10px] font-bold tracking-[0.15em] uppercase hover:bg-[var(--color-brand-accent-light)] disabled:opacity-40 transition-colors flex items-center justify-center gap-2 shrink-0"
+                >
+                  {isDiscovering ? (
+                    <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Fetching Live...</>
+                  ) : (
+                    <><Globe className="w-3.5 h-3.5" /> {searchQuery.trim() ? `Discover "${searchQuery.trim()}"` : 'Refresh Live'}</>
+                  )}
+                </button>
+              </form>
 
               {/* Filters */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -339,6 +455,16 @@ export default function Places() {
                       {cat}
                     </button>
                   ))}
+                  <button
+                    onClick={() => setSavedOnly(!savedOnly)}
+                    className={`px-3.5 py-1.5 rounded-full text-[9px] font-bold tracking-[0.15em] uppercase whitespace-nowrap transition-all border flex items-center gap-1 ${
+                      savedOnly
+                        ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                        : 'bg-[var(--color-brand-background)] text-[var(--color-brand-charcoal-light)] border-[var(--color-brand-border)] hover:border-red-400/50'
+                    }`}
+                  >
+                    <Heart className={`w-3 h-3 ${savedOnly ? 'fill-current' : ''}`} /> Saved ({savedPlaces.length})
+                  </button>
                 </div>
 
                 {/* City Filter */}
@@ -347,7 +473,7 @@ export default function Places() {
                   {cities.map(city => (
                     <button 
                       key={city}
-                      onClick={() => setActiveCity(city)}
+                      onClick={() => handleSelectCity(city)}
                       className={`px-2.5 py-1 rounded-full text-[9px] font-semibold tracking-wider uppercase whitespace-nowrap transition-colors ${
                         activeCity === city 
                           ? 'bg-[var(--color-brand-accent)] text-white' 
@@ -357,6 +483,17 @@ export default function Places() {
                       {city}
                     </button>
                   ))}
+                  {activeCity !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDiscoverCity(activeCity, true)}
+                      disabled={isDiscovering}
+                      className="px-2.5 py-1 rounded-full border border-[var(--color-brand-accent)]/40 text-[9px] font-bold uppercase text-[var(--color-brand-accent)] hover:bg-[var(--color-brand-accent)]/10 flex items-center gap-1 shrink-0"
+                      title={`Fetch fresh live places for ${activeCity}`}
+                    >
+                      <RefreshCw className={`w-2.5 h-2.5 ${isDiscovering ? 'animate-spin' : ''}`} /> Live
+                    </button>
+                  )}
                 </div>
 
               </div>
@@ -365,16 +502,31 @@ export default function Places() {
 
             {/* List of Places */}
             {filteredPlaces.length === 0 ? (
-              <div className="py-20 text-center border border-dashed border-[var(--color-brand-border)] rounded-3xl bg-[var(--color-brand-surface)]/30">
-                <Compass className="w-10 h-10 text-[var(--color-brand-charcoal-light)] mx-auto mb-3 opacity-40 animate-spin-slow" />
-                <p className="font-serif text-xl text-[var(--color-brand-charcoal)] mb-2">No places found matching your search</p>
-                <p className="text-xs text-[var(--color-brand-charcoal-light)] mb-4">Try clearing your filters to explore other destinations</p>
-                <button 
-                  onClick={() => { setSearchQuery(''); setActiveCategory('ALL'); setActiveCity('ALL'); }}
-                  className="px-5 py-2 rounded-full bg-[var(--color-brand-charcoal)] text-white text-[10px] font-bold tracking-widest uppercase hover:bg-[var(--color-brand-accent)] transition-colors"
-                >
-                  Reset All Filters
-                </button>
+              <div className="py-20 text-center border border-dashed border-[var(--color-brand-border)] rounded-3xl bg-[var(--color-brand-surface)]/30 px-6">
+                <Compass className={`w-10 h-10 text-[var(--color-brand-accent)] mx-auto mb-3 ${isDiscovering ? 'animate-spin' : 'opacity-60'}`} />
+                <p className="font-serif text-xl text-[var(--color-brand-charcoal)] mb-2">
+                  {isDiscovering ? 'Discovering live attractions, restaurants & stays...' : 'No cached places matched locally'}
+                </p>
+                <p className="text-xs text-[var(--color-brand-charcoal-light)] mb-5">
+                  Fetch real-time landmarks, cafes, and hotels from Wikipedia, OpenStreetMap & Unsplash.
+                </p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  {(searchQuery.trim() || activeCity !== 'ALL') && !isDiscovering && (
+                    <button
+                      type="button"
+                      onClick={() => handleDiscoverCity(searchQuery.trim() || activeCity, true)}
+                      className="px-5 py-2.5 rounded-full bg-[var(--color-brand-accent)] text-white text-[10px] font-bold tracking-widest uppercase hover:bg-[var(--color-brand-accent-light)] transition-colors flex items-center gap-1.5"
+                    >
+                      <Globe className="w-3.5 h-3.5" /> Fetch Live for "{searchQuery.trim() || activeCity}"
+                    </button>
+                  )}
+                  <button 
+                    onClick={() => { setSearchQuery(''); setActiveCategory('ALL'); setActiveCity('ALL'); setSavedOnly(false); }}
+                    className="px-5 py-2.5 rounded-full bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] text-[10px] font-bold tracking-widest uppercase hover:bg-[var(--color-brand-accent)] hover:text-white transition-colors"
+                  >
+                    Reset All Filters
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-4 pb-12" data-lenis-prevent="true">
@@ -412,10 +564,15 @@ export default function Places() {
                             e.currentTarget.src = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=800&auto=format&fit=crop";
                           }}
                         />
-                        <div className="absolute top-2.5 left-2.5">
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-white text-[8px] font-bold tracking-wider uppercase">
                             {place.category}
                           </span>
+                          {place.isLive && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-600/90 backdrop-blur-md text-white text-[8px] font-bold tracking-wider uppercase">
+                              LIVE
+                            </span>
+                          )}
                         </div>
                         <div className="absolute bottom-2.5 right-2.5">
                           <span className="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-white/90 text-[8px] font-mono">

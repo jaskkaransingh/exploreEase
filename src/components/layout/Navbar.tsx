@@ -17,9 +17,10 @@ export default function Navbar() {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20)
     }
-    window.addEventListener("scroll", handleScroll)
+    handleScroll()
+    window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [])
+  }, [location.pathname])
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -35,6 +36,7 @@ export default function Navbar() {
     { name: "Places", path: "/places" },
     { name: "My Trips", path: "/trips" },
     { name: "Tours", path: "/tours" },
+    { name: "RAG Concierge", path: "/concierge" },
   ]
 
   return (
@@ -46,7 +48,7 @@ export default function Navbar() {
         className={cn(
           "fixed top-0 inset-x-0 z-50 transition-all duration-300 pointer-events-auto",
           isScrolled 
-            ? "bg-transparent py-4" 
+            ? "bg-[var(--color-brand-background)]/80 backdrop-blur-xl border-b border-[var(--color-brand-border)]/70 shadow-lg shadow-black/20 py-4" 
             : "bg-transparent py-6"
         )}
       >
@@ -76,12 +78,20 @@ export default function Navbar() {
 
           {/* Desktop Right Actions */}
           <div className="hidden md:flex items-center gap-6">
-            <button className="text-[var(--color-brand-charcoal)] hover:opacity-70 transition-opacity">
+            <Link
+              to="/plan"
+              className="text-[var(--color-brand-charcoal)] hover:text-[var(--color-brand-accent)] transition-colors"
+              title="Plan a Trip"
+            >
               <Search className="w-5 h-5" strokeWidth={1.5} />
-            </button>
-            <button className="text-[var(--color-brand-charcoal)] hover:opacity-70 transition-opacity">
+            </Link>
+            <Link
+              to="/places?saved=1"
+              className="text-[var(--color-brand-charcoal)] hover:text-[var(--color-brand-accent)] transition-colors"
+              title="Saved Places"
+            >
               <Heart className="w-5 h-5" strokeWidth={1.5} />
-            </button>
+            </Link>
             <Link to="/profile" className="text-[var(--color-brand-charcoal)] hover:opacity-70 transition-opacity">
               <User className="w-5 h-5" strokeWidth={1.5} />
             </Link>
@@ -104,9 +114,13 @@ export default function Navbar() {
 
           {/* Mobile Toggles */}
           <div className="flex md:hidden items-center gap-5 z-50">
-            <button className="text-[var(--color-brand-charcoal)]">
+            <Link
+              to="/plan"
+              className="text-[var(--color-brand-charcoal)]"
+              title="Plan a Trip"
+            >
               <Search className="w-5 h-5" strokeWidth={1.5} />
-            </button>
+            </Link>
             <button 
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="text-[var(--color-brand-charcoal)]"
@@ -138,7 +152,7 @@ export default function Navbar() {
                 </Link>
               ))}
               <Link 
-                to="/saved"
+                to="/places?saved=1"
                 className="text-2xl font-serif text-[var(--color-brand-charcoal)] hover:text-[var(--color-brand-accent)] border-b border-[var(--color-brand-border)] pb-4 flex items-center justify-between"
               >
                 Saved Places

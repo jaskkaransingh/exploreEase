@@ -148,7 +148,11 @@ export default function Trips() {
                 { name: "Kerala", date: "Jan 2026", img: "https://images.unsplash.com/photo-1514222718160-c3d32cb07cb0?q=80&w=2940&auto=format&fit=crop" },
                 { name: "Udaipur", date: "Nov 2025", img: "https://images.unsplash.com/photo-1599661046289-e31897846e41?q=80&w=2754&auto=format&fit=crop" }
               ].map(trip => (
-                <div key={trip.name} className="flex items-center gap-6 group cursor-pointer border border-transparent hover:border-[var(--color-brand-border)] p-2 rounded-xl transition-colors">
+                <div 
+                  key={trip.name} 
+                  onClick={() => navigate(`/plan?dest=${encodeURIComponent(trip.name)}`)}
+                  className="flex items-center gap-6 group cursor-pointer border border-transparent hover:border-[var(--color-brand-border)] p-2 rounded-xl transition-colors"
+                >
                   <div className="w-16 h-16 rounded-lg overflow-hidden bg-[var(--color-brand-surface)] shrink-0">
                     <img src={trip.img} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" alt={trip.name} />
                   </div>

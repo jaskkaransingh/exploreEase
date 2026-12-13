@@ -1,12 +1,13 @@
-import { ArrowRight, ArrowDown, Compass } from "lucide-react"
+import { ArrowRight, ArrowDown, Compass, Sparkles, Database, Map as MapIcon, CalendarCheck, Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { motion, useScroll, useTransform } from "framer-motion"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import videoBg from "../mylivewallpapers-com-Northern-Lights-4K.mp4"
 import AnimatedBackground from "../components/ui/AnimatedBackground"
 
 export default function Landing() {
   const navigate = useNavigate()
+  const [quickRagQuery, setQuickRagQuery] = useState("")
   const { scrollY } = useScroll()
   
   // Parallax effects
@@ -97,22 +98,50 @@ export default function Landing() {
             EXPLORE
           </h2>
           
-          <p className="mt-8 text-base md:text-lg text-[var(--color-brand-charcoal-light)] max-w-lg font-medium text-balance">
-            Thoughtfully planned journeys built around the places and experiences you love.
+          <p className="mt-6 text-base md:text-lg text-[var(--color-brand-charcoal-light)] max-w-xl font-medium text-balance">
+            An intelligent, RAG-grounded travel studio combining curated local field guides, live weather & maps, and your personal travel notes into tailored itineraries.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center gap-6 mt-12">
-            <button 
-              onClick={() => navigate('/explore')}
-              className="px-8 py-4 rounded-full bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] text-[12px] font-bold tracking-[0.15em] uppercase hover:bg-white/90 transition-colors"
+          {/* Instant RAG Concierge Prompt Bar */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (quickRagQuery.trim()) {
+                navigate(`/concierge?q=${encodeURIComponent(quickRagQuery.trim())}`)
+              } else {
+                navigate('/concierge')
+              }
+            }}
+            className="w-full max-w-xl mt-8 flex items-center gap-2 bg-[#0a0f12]/80 backdrop-blur-md border border-white/15 focus-within:border-[var(--color-brand-accent)] rounded-full px-5 py-2.5 shadow-2xl transition-colors"
+          >
+            <Search className="w-4 h-4 text-[var(--color-brand-accent)] shrink-0" />
+            <input
+              type="text"
+              value={quickRagQuery}
+              onChange={(e) => setQuickRagQuery(e.target.value)}
+              placeholder="Ask RAG Concierge: e.g. 'Ladakh permits' or 'Jaipur food under ₹25K'"
+              className="flex-1 bg-transparent text-xs md:text-sm text-[var(--color-brand-charcoal)] placeholder:text-[var(--color-brand-charcoal-light)]/70 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-full bg-[var(--color-brand-accent)] text-white text-[10px] font-bold tracking-[0.15em] uppercase hover:bg-[var(--color-brand-accent-light)] transition-colors shrink-0 flex items-center gap-1.5"
             >
-              Start Exploring
+              <Sparkles className="w-3 h-3" /> Ask RAG
             </button>
+          </form>
+
+          <div className="flex flex-col sm:flex-row items-center gap-6 mt-8">
             <button 
               onClick={() => navigate('/plan')}
+              className="px-8 py-4 rounded-full bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] text-[12px] font-bold tracking-[0.15em] uppercase hover:bg-white/90 transition-colors"
+            >
+              Plan a Trip
+            </button>
+            <button 
+              onClick={() => navigate('/explore')}
               className="text-[11px] font-bold tracking-[0.15em] uppercase text-[var(--color-brand-charcoal)] hover:text-[var(--color-brand-accent)] transition-colors relative after:absolute after:bottom-[-4px] after:left-0 after:h-[1px] after:w-full after:bg-[var(--color-brand-charcoal-light)]/50"
             >
-              Plan a trip
+              Explore Destinations
             </button>
           </div>
         </motion.div>
@@ -146,6 +175,90 @@ export default function Landing() {
               </div>
               <ArrowDown className="w-3 h-3 mt-1" />
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+          1.5. CLEAR PURPOSE & RAG CAPABILITIES
+          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+      <section className="py-24 px-6 md:px-12 bg-[var(--color-brand-background)] border-y border-[var(--color-brand-border)] relative z-10">
+        <div className="max-w-[1400px] mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+            <div>
+              <span className="text-[10px] font-bold tracking-[0.3em] uppercase text-[var(--color-brand-accent)] block mb-3">
+                What ExploreEase Does
+              </span>
+              <h2 className="text-3xl md:text-5xl font-serif text-[var(--color-brand-charcoal)]">
+                Built for grounded, real-world travel.
+              </h2>
+            </div>
+            <p className="text-sm text-[var(--color-brand-charcoal-light)] max-w-md">
+              Every recommendation is retrieved from curated regional guides, live telemetry, and your own Knowledge Vault—never generic guesswork.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                icon: Sparkles,
+                tag: "Hybrid Vector RAG",
+                title: "RAG Travel Concierge",
+                desc: "Ask questions about routes, permits, or budgets and inspect exact retrieved source citations.",
+                action: "Open Concierge",
+                to: "/concierge",
+              },
+              {
+                icon: CalendarCheck,
+                tag: "5-Step Studio",
+                title: "Grounded Itinerary Builder",
+                desc: "Turn dates, group size, INR budget, and travel vibes into a day-by-day plan with cost analytics.",
+                action: "Plan a Trip",
+                to: "/plan",
+              },
+              {
+                icon: MapIcon,
+                tag: "Live Telemetry",
+                title: "Places & Radar Command",
+                desc: "Inspect real coordinates, elevation, and live OpenWeather microclimates across destinations.",
+                action: "Inspect Places",
+                to: "/places",
+              },
+              {
+                icon: Database,
+                tag: "Your Notes",
+                title: "Personal Knowledge Vault",
+                desc: "Upload .txt/.md travel blogs or personal notes so the RAG engine plans around your own discoveries.",
+                action: "Open Vault",
+                to: "/concierge",
+              },
+            ].map((card) => (
+              <div
+                key={card.title}
+                onClick={() => navigate(card.to)}
+                className="group cursor-pointer p-7 rounded-3xl bg-[var(--color-brand-surface)]/50 border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="w-10 h-10 rounded-2xl bg-[var(--color-brand-accent)]/15 border border-[var(--color-brand-accent)]/30 flex items-center justify-center text-[var(--color-brand-accent)]">
+                      <card.icon className="w-5 h-5" />
+                    </div>
+                    <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-lighter)]">
+                      {card.tag}
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-serif text-[var(--color-brand-charcoal)] mb-2 group-hover:text-[var(--color-brand-accent)] transition-colors">
+                    {card.title}
+                  </h3>
+                  <p className="text-xs text-[var(--color-brand-charcoal-light)] leading-relaxed mb-6">
+                    {card.desc}
+                  </p>
+                </div>
+                <span className="text-[10px] font-bold tracking-[0.18em] uppercase text-[var(--color-brand-accent)] flex items-center gap-1.5">
+                  {card.action} <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>

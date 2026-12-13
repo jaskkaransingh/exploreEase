@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { useState, useRef } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, ArrowRight, Search, MapPin, Loader2 } from "lucide-react"
+import { ArrowLeft, ArrowRight, Search, MapPin, Loader2, Calendar, Sparkles } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useAuth } from "../firebase/auth"
 import { saveTrip } from "../firebase/db"
 import { generateItinerary } from "../services/ai"
+import { getActiveGeminiKey, setRuntimeGeminiKey } from "../services/rag/ragEngine"
 import AuthModal from "../components/ui/AuthModal"
 
 // Steps matching the prompt
@@ -34,6 +35,45 @@ export default function Plan() {
   const [vibes, setVibes] = useState<string[]>([])
   const [startDate, setStartDate] = useState("")
   const [endDate, setEndDate] = useState("")
+  const [runtimeKey, setRuntimeKey] = useState(() => getActiveGeminiKey())
+  const [showKeyInput, setShowKeyInput] = useState(false)
+
+  const startDateRef = useRef<HTMLInputElement>(null)
+  const endDateRef = useRef<HTMLInputElement>(null)
+
+  const today = new Date().toISOString().split('T')[0]
+
+  const openDatePicker = (ref: React.RefObject<HTMLInputElement | null>) => {
+    if (!ref.current) return
+    try {
+      if (typeof ref.current.showPicker === 'function') {
+        ref.current.showPicker()
+      } else {
+        ref.current.focus()
+      }
+    } catch {
+      ref.current.focus()
+    }
+  }
+
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val)
+    if (!endDate || endDate < val) {
+      const d = new Date(val + "T00:00:00")
+      d.setDate(d.getDate() + 4)
+      setEndDate(d.toISOString().split('T')[0])
+    }
+  }
+
+  const setPresetDates = (daysOffset: number, durationDays: number) => {
+    const start = new Date()
+    start.setDate(start.getDate() + daysOffset)
+    const end = new Date(start)
+    end.setDate(end.getDate() + durationDays)
+
+    setStartDate(start.toISOString().split('T')[0])
+    setEndDate(end.toISOString().split('T')[0])
+  }
 
   const handleNext = async () => {
     if (currentStep < STEPS.length - 1) {
@@ -52,6 +92,7 @@ export default function Plan() {
         const end = new Date(endDate || "2026-09-16");
         let tripDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
         if (isNaN(tripDays) || tripDays <= 0) tripDays = 5;
+        tripDays = Math.min(10, Math.max(1, tripDays));
 
         const generatedTrip = await generateItinerary(
           destination, 
@@ -61,16 +102,25 @@ export default function Plan() {
           vibes
         );
 
+        const formatTripDate = (dateStr: string, fallback: string) => {
+          if (!dateStr) return fallback;
+          const d = new Date(dateStr + "T00:00:00");
+          if (isNaN(d.getTime())) return dateStr;
+          return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+        };
+
         const tripId = await saveTrip({
           userId: currentUser?.uid || "demo-user",
           destination,
           who,
           budget,
           vibes,
-          startDate: startDate || "12 September",
-          endDate: endDate || "16 September",
+          startDate: formatTripDate(startDate, "12 Sep"),
+          endDate: formatTripDate(endDate, "16 Sep"),
+          coordinates: generatedTrip.coordinates,
           hotel: generatedTrip.hotel,
-          itinerary: generatedTrip.itinerary
+          itinerary: generatedTrip.itinerary,
+          ragSummary: generatedTrip.ragSummary,
         })
         navigate(`/trip/${tripId}`)
       } catch (error) {
@@ -194,26 +244,110 @@ export default function Plan() {
 
             {/* STEP 2: WHEN */}
             {currentStep === 1 && (
-              <div className="w-full max-w-xl">
-                <div className="grid grid-cols-2 gap-4">
-                  <label className="border border-[var(--color-brand-border)] rounded-2xl p-6 bg-[var(--color-brand-surface)] cursor-pointer hover:border-[var(--color-brand-charcoal-light)] transition-colors block text-left">
-                    <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)] block mb-2">Start Date</span>
+              <div className="w-full max-w-xl flex flex-col gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Start Date Card */}
+                  <div 
+                    onClick={() => openDatePicker(startDateRef)}
+                    className="group border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] rounded-2xl p-6 bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)]/40 cursor-pointer transition-all duration-200 text-left"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)] group-hover:text-[var(--color-brand-accent)] transition-colors">
+                        Start Date
+                      </span>
+                      <Calendar className="w-4 h-4 text-[var(--color-brand-charcoal-light)] group-hover:text-[var(--color-brand-accent)] transition-colors" />
+                    </div>
                     <input 
+                      ref={startDateRef}
                       type="date" 
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full bg-transparent text-xl font-serif text-[var(--color-brand-charcoal)] focus:outline-none"
+                      min={today}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        try { (e.currentTarget as HTMLInputElement).showPicker() } catch {}
+                      }}
+                      className="w-full bg-transparent text-xl font-serif text-[var(--color-brand-charcoal)] focus:outline-none cursor-pointer [color-scheme:dark]"
                     />
-                  </label>
-                  <label className="border border-[var(--color-brand-border)] rounded-2xl p-6 bg-[var(--color-brand-surface)] cursor-pointer hover:border-[var(--color-brand-charcoal-light)] transition-colors block text-left">
-                    <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)] block mb-2">End Date</span>
+                    <div className="mt-2 text-xs text-[var(--color-brand-charcoal-light)] font-sans">
+                      {startDate ? new Date(startDate + "T00:00:00").toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : "Tap to open calendar"}
+                    </div>
+                  </div>
+
+                  {/* End Date Card */}
+                  <div 
+                    onClick={() => openDatePicker(endDateRef)}
+                    className="group border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] rounded-2xl p-6 bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)]/40 cursor-pointer transition-all duration-200 text-left"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)] group-hover:text-[var(--color-brand-accent)] transition-colors">
+                        End Date
+                      </span>
+                      <Calendar className="w-4 h-4 text-[var(--color-brand-charcoal-light)] group-hover:text-[var(--color-brand-accent)] transition-colors" />
+                    </div>
                     <input 
+                      ref={endDateRef}
                       type="date" 
                       value={endDate}
+                      min={startDate || today}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full bg-transparent text-xl font-serif text-[var(--color-brand-charcoal)] focus:outline-none"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        try { (e.currentTarget as HTMLInputElement).showPicker() } catch {}
+                      }}
+                      className="w-full bg-transparent text-xl font-serif text-[var(--color-brand-charcoal)] focus:outline-none cursor-pointer [color-scheme:dark]"
                     />
-                  </label>
+                    <div className="mt-2 text-xs text-[var(--color-brand-charcoal-light)] font-sans">
+                      {endDate ? new Date(endDate + "T00:00:00").toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : "Tap to open calendar"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="flex flex-col items-center gap-3">
+                  <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-[var(--color-brand-charcoal-light)]">
+                    Or Choose Quick Timeline
+                  </span>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const now = new Date()
+                        const dayOfWeek = now.getDay()
+                        const daysToFriday = (5 - dayOfWeek + 7) % 7 || 7
+                        setPresetDates(daysToFriday, 2)
+                      }}
+                      className="px-4 py-2 rounded-full text-[10px] font-bold tracking-wider uppercase border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)] text-[var(--color-brand-charcoal)] transition-colors"
+                    >
+                      This Weekend
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const now = new Date()
+                        const dayOfWeek = now.getDay()
+                        const daysToNextFri = ((5 - dayOfWeek + 7) % 7 || 7) + 7
+                        setPresetDates(daysToNextFri, 2)
+                      }}
+                      className="px-4 py-2 rounded-full text-[10px] font-bold tracking-wider uppercase border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)] text-[var(--color-brand-charcoal)] transition-colors"
+                    >
+                      Next Weekend
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresetDates(7, 4)}
+                      className="px-4 py-2 rounded-full text-[10px] font-bold tracking-wider uppercase border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)] text-[var(--color-brand-charcoal)] transition-colors"
+                    >
+                      5 Days Next Week
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresetDates(30, 6)}
+                      className="px-4 py-2 rounded-full text-[10px] font-bold tracking-wider uppercase border border-[var(--color-brand-border)] hover:border-[var(--color-brand-accent)] bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-light)] text-[var(--color-brand-charcoal)] transition-colors"
+                    >
+                      Next Month (7 Days)
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -258,20 +392,50 @@ export default function Plan() {
 
             {/* STEP 5: VIBE */}
             {currentStep === 4 && (
-              <div className="w-full max-w-3xl flex flex-wrap justify-center gap-3">
-                {["NATURE", "ADVENTURE", "FOOD", "CULTURE", "ART", "SHOPPING", "NIGHTLIFE", "SLOW TRAVEL"].map((vibe) => (
-                  <button 
-                    key={vibe}
-                    onClick={() => toggleVibe(vibe)}
-                    className={`px-6 py-4 rounded-full text-[11px] font-bold tracking-[0.15em] uppercase transition-all border ${
-                      vibes.includes(vibe)
-                        ? 'bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] border-[var(--color-brand-charcoal)]' 
-                        : 'bg-transparent border-[var(--color-brand-border)] text-[var(--color-brand-charcoal)] hover:border-[var(--color-brand-charcoal-light)]'
-                    }`}
+              <div className="w-full max-w-3xl flex flex-col items-center gap-6">
+                <div className="flex flex-wrap justify-center gap-3">
+                  {["NATURE", "ADVENTURE", "FOOD", "CULTURE", "ART", "SHOPPING", "NIGHTLIFE", "SLOW TRAVEL"].map((vibe) => (
+                    <button 
+                      key={vibe}
+                      onClick={() => toggleVibe(vibe)}
+                      className={`px-6 py-4 rounded-full text-[11px] font-bold tracking-[0.15em] uppercase transition-all border ${
+                        vibes.includes(vibe)
+                          ? 'bg-[var(--color-brand-charcoal)] text-[var(--color-brand-background)] border-[var(--color-brand-charcoal)]' 
+                          : 'bg-transparent border-[var(--color-brand-border)] text-[var(--color-brand-charcoal)] hover:border-[var(--color-brand-charcoal-light)]'
+                      }`}
+                    >
+                      {vibe}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Gemini Engine Status */}
+                <div className="mt-4 flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyInput(!showKeyInput)}
+                    className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] text-[10px] font-mono text-[var(--color-brand-charcoal-light)] hover:border-[var(--color-brand-accent)] transition-colors"
                   >
-                    {vibe}
+                    <Sparkles className="w-3 h-3 text-[var(--color-brand-accent)]" />
+                    {runtimeKey
+                      ? 'Engine: Gemini 2.5 Flash + RAG Active'
+                      : 'Engine: Local RAG (Click to add Gemini API key)'}
                   </button>
-                ))}
+                  {showKeyInput && (
+                    <div className="flex items-center gap-2 bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] rounded-full px-4 py-1.5 w-full max-w-md">
+                      <input
+                        type="password"
+                        value={runtimeKey}
+                        onChange={(e) => {
+                          setRuntimeKey(e.target.value);
+                          setRuntimeGeminiKey(e.target.value);
+                        }}
+                        placeholder="Paste VITE_GEMINI_API_KEY (saved locally)..."
+                        className="flex-1 bg-transparent text-xs text-[var(--color-brand-charcoal)] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -302,7 +466,7 @@ export default function Plan() {
           } ${isSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           {isSaving ? (
-            <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+            <><Loader2 className="w-4 h-4 animate-spin" /> Retrieving RAG Guides...</>
           ) : currentStep === STEPS.length - 1 ? (
             "Build My Trip"
           ) : (

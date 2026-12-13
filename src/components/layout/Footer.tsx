@@ -21,13 +21,19 @@ export default function Footer() {
         <div className="flex flex-col md:flex-row gap-16 md:gap-32">
           
           <div className="flex flex-col gap-4 text-[10px] font-bold tracking-[0.2em] uppercase">
-            {['Explore', 'Places', 'My Trips', 'About', 'Privacy'].map(link => (
+            {[
+              { label: 'Explore', to: '/explore' },
+              { label: 'Places', to: '/places' },
+              { label: 'My Trips', to: '/trips' },
+              { label: 'Tours', to: '/tours' },
+              { label: 'RAG Concierge', to: '/concierge' },
+            ].map(link => (
               <Link 
-                key={link} 
-                to={link === 'About' || link === 'Privacy' ? '#' : `/${link.toLowerCase().replace(' ', '')}`}
+                key={link.label} 
+                to={link.to}
                 className="text-[var(--color-brand-charcoal-light)] hover:text-[var(--color-brand-accent)] transition-colors"
               >
-                {link}
+                {link.label}
               </Link>
             ))}
           </div>
